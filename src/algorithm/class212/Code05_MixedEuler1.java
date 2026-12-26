@@ -1,0 +1,282 @@
+package algorithm.class212;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
+// TODO: 2026/12/26 没有提交
+/**
+ * @author: 汪大鹏
+ * @version: 1.0.0
+ * @date: 2026/12/26 16:01
+ * // 混合图的欧拉回路，java版
+ * // 一共有p个点、m条边，题目保证，如果忽略边的方向，图是连通的
+ * // 每条边的格式 a b op，op为D表示方向从a到b，op为U表示方向可以任选一个
+ * // 求解能否给所有无向边定向，使得图中存在欧拉回路
+ * // 如果无解，打印 "No euler circuit exist"
+ * // 如果有解，打印任意一条欧拉回路，一共m+1个点，首尾都是起点
+ * // 题目可能包含多组测试数据，每个答案之间打印空行
+ * // 1 <= 测试组数 <= 20    1 <= p <= 100    1 <= m <= 500
+ * // 测试链接 : https://www.luogu.com.cn/problem/UVA10735
+ * // 测试链接 : https://onlinejudge.org/index.php?option=com_onlinejudge&Itemid=8&category=19&page=show_problem&problem=1676
+ * // 提交以下的code，提交时请把类名改成"Main"，可以通过所有测试用例
+ */
+public class Code05_MixedEuler1 {
+    public static int MAXN = 201;
+    public static int MAXM = 1001;
+    public static int INF = 1 << 30;
+    public static int p, n, m;
+
+    public static int[] a = new int[MAXM];
+    public static int[] b = new int[MAXM];
+    public static char[] op = new char[MAXM];
+
+    // 节点的出度和入度
+    public static int[] outDeg = new int[MAXN];
+    public static int[] inDeg = new int[MAXN];
+    // 如果eid[i] == 0，说明第i条边是有向边
+    // 否则第i条边是无向边，eid[i]是该边在流网络中的正向边编号
+    public static int[] eid = new int[MAXM];
+    // 欧拉回路
+    public static int[] path = new int[MAXM];
+    public static int cntp;
+
+    public static int[] head = new int[MAXN];
+    public static int[] nxt = new int[MAXM << 1];
+    public static int[] to = new int[MAXM << 1];
+    public static int[] limit = new int[MAXM << 1];
+    public static int cntg;
+
+    public static int[] dis = new int[MAXN];
+    public static int[] que = new int[MAXN];
+    public static int[] cur = new int[MAXN];
+
+    public static void addEdge(int u, int v, int w) {
+        nxt[++cntg] = head[u];
+        to[cntg] = v;
+        limit[cntg] = w;
+        head[u] = cntg;
+    }
+
+    public static void bfs(int s) {
+        for (int i = 1; i <= n; i++) {
+            dis[i] = n;
+            cur[i] = head[i];
+        }
+        dis[s] = 0;
+        int l = 1, r = 0;
+        que[++r] = s;
+        while (l <= r) {
+            int u = que[l++];
+            for (int e = head[u]; e > 0; e = nxt[e]) {
+                int v = to[e];
+                int lim = limit[e];
+                if (dis[v] == n && lim > 0) {
+                    dis[v] = dis[u] + 1;
+                    que[++r] = v;
+                }
+            }
+        }
+    }
+
+    public static int dfs(int u, int rest, int t) {
+        if (u == t) {
+            return rest;
+        }
+        int flow = 0;
+        for (int e = cur[u]; e > 0 && rest > 0; e = nxt[e]) {
+            cur[u] = e;
+            int v = to[e];
+            int lim = limit[e];
+            if (dis[u] + 1 == dis[v] && lim > 0) {
+                int k = dfs(v, Math.min(rest, lim), t);
+                flow += k;
+                rest -= k;
+                limit[e] -= k;
+                limit[e ^ 1] += k;
+            }
+        }
+        return flow;
+    }
+
+    public static int maxflow(int s, int t) {
+        int flow = 0;
+        bfs(s);
+        while (dis[t] != n) {
+            flow += dfs(s, INF, t);
+            bfs(s);
+        }
+        return flow;
+    }
+
+    public static void buildGraph() {
+        for (int i = 1; i <= n; i++) {
+            head[i] = outDeg[i] = inDeg[i] = 0;
+        }
+        for (int i = 1, u, v; i <= m; i++) {
+            u = a[i];
+            v = b[i];
+            outDeg[u]++;
+            inDeg[v]++;
+            if (op[i] == 'D') {
+                eid[i] = 0;
+            } else {
+                // 每条无向边最多反转一次
+                addEdge(u, v, 1);
+                eid[i] = cntg;
+                addEdge(v, u, 0);
+            }
+
+        }
+    }
+
+    // 检查能否通过反转操作，让每个点的出度等于入度
+    public static boolean check(int s, int t) {
+        int diff, w;
+        int sum = 0;
+        for (int i = 1; i <= p; i++) {
+            diff = outDeg[i] - inDeg[i];
+            if (diff == 0) {
+                continue;
+            }
+            if ((diff & 1) != 0) {
+                return false;
+            }
+            w = diff / 2;
+            if (diff > 0) {
+                // i号点需要，出度减少w，入度增加w
+                addEdge(s, i, w);
+                addEdge(i, s, 0);
+                sum += w;
+            } else {
+                // i号点需要，入度减少w，出度增加w
+                addEdge(i, t, -w);
+                addEdge(t, i, 0);
+            }
+        }
+        // 所有点的diff累加和一定为0，源点出边容量和 = 汇点入边容量和 = sum
+        // 如果最大流 == sum，说明每个点的需要都已经满足
+        return maxflow(s, t) == sum;
+    }
+
+    // 重新建图
+    // 复用原图的链式前向星，只保留有实际流量的正向边，其他边都不要
+    // 正向边的实际流量 = 反向边的剩余容量
+    // 新图的边，limit表示实际流量
+    // 因为每次读取原图的一对边，而新图最多写入一条边
+    // 所以不会覆盖原图还未处理的边，这种复用是安全的
+    public static void rebuildGraph() {
+        // 清空head数组，但是不要清空cntg
+        // 重新建图，新加的边继续往后分配编号即可
+        // 因为需要之前边的limit信息来判断是否反转
+        for (int i = 1; i <= n; i++) {
+            head[i] = 0;
+        }
+        for (int i = 1, u, v, e; i <= m; i++) {
+            u = a[i];
+            v = b[i];
+            e = eid[i];
+            // 如果是无向边，又有实际流量，说明需要反转
+            if (e > 0 && limit[e ^ 1] > 0) {
+                addEdge(v, u, 0);
+            } else {
+                addEdge(u, v, 0);
+            }
+        }
+        // Hierholzer算法也需要当前弧优化
+        for (int i = 1; i <= n; i++) {
+            cur[i] = head[i];
+        }
+    }
+
+    // Hierholzer算法求解有向图的欧拉回路
+    public static void euler(int u) {
+        for (int e = cur[u]; e > 0; e = cur[u]) {
+            cur[u] = nxt[e];
+            euler(to[e]);
+        }
+        path[++cntp] = u;
+    }
+
+    public static void main(String[] args) throws Exception {
+        FastReader in = new FastReader(System.in);
+        PrintWriter out = new PrintWriter(new OutputStreamWriter(System.out));
+        int test = in.nextInt();
+        for (int c = 0; c < test; c++) {
+            p = in.nextInt();
+            m = in.nextInt();
+            for (int i = 1; i <= m; i++) {
+                a[i] = in.nextInt();
+                b[i] = in.nextInt();
+                op[i] = in.nextChar();
+            }
+            n = p;
+            int s = ++n;
+            int t = ++n;
+            cntg = 1;
+            buildGraph();
+            if (check(s, t)) {
+                rebuildGraph();
+                cntp = 0;
+                euler(1);
+                for (int i = cntp; i >= 1; i--) {
+                    out.print(path[i] + " ");
+                }
+                out.println();
+            } else {
+                out.println("No euler circuit exist");
+            }
+            out.println();
+        }
+        out.flush();
+        out.close();
+    }
+
+    // 读写工具类
+    static class FastReader {
+
+        private final byte[] buffer = new byte[1 << 16];
+        private int ptr = 0, len = 0;
+        private final InputStream in;
+
+        FastReader(InputStream in) {
+            this.in = in;
+        }
+
+        private int readByte() throws IOException {
+            if (ptr >= len) {
+                len = in.read(buffer);
+                ptr = 0;
+                if (len <= 0)
+                    return -1;
+            }
+            return buffer[ptr++];
+        }
+
+        int nextInt() throws IOException {
+            int c;
+            do {
+                c = readByte();
+            } while (c <= ' ' && c != -1);
+            boolean neg = false;
+            if (c == '-') {
+                neg = true;
+                c = readByte();
+            }
+            int val = 0;
+            while (c > ' ' && c != -1) {
+                val = val * 10 + (c - '0');
+                c = readByte();
+            }
+            return neg ? -val : val;
+        }
+
+        char nextChar() throws IOException {
+            int c;
+            do {
+                c = readByte();
+            } while (c <= ' ' && c != -1);
+            return (char) c;
+        }
+    }
+}
